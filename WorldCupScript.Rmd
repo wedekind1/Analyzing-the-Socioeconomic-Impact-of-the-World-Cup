@@ -1,0 +1,370 @@
+---
+title: "World Cup Tourism Analysis"
+author: "Cade Wedekind and Luna Llano"
+date: "2025-12-05"
+output:
+  html_document: default
+  pdf_document: default
+bibliography: references.bib
+csl: modern-language-association.csl
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(dplyr)
+  library(tidyr)
+  library(readr)
+})
+```
+<center>
+# <u> World Cup Socioeconomic Impact Analysis </u>
+</center>
+
+<center>
+##### December 8th, 2025
+</center>
+
+### Table of Contents
+1. Abstract
+2. Introduction
+3. Data
+4. Analysis
+5. Conclusion
+6. Contribution Statement
+Works Cited
+
+<center>
+___________________________________
+</center>
+
+### 1. Abstract
+  The purpose of this study is to analyse if Brazil having hosted the 2014 FIFA World Cup led to any long-term Socioeconomic impact. By using a data set compiled of tourist expenditures, GDP, and official exchange rate between the years 2009 - 2019, we were able to compare Brazil to two control countries, Argentina and Colombia. According to visual trends and linear regression, Brazil's tourism spending clearly increased in 2014. However, this growth did not continue in subsequent years and did not significantly predict long-term GDP or exchange rate changes. In fact it decreased exponentially and showed a heavy negative trend downwards in all variables studied. Further evidence that the World Cup's economic boost was transient rather than long-lasting comes from a Difference-in-Differences research. Overall, the findings indicate that while the tournament's hosting generated short-term economic activity, it did not result in long-term socioeconomic growth.
+
+### 2. Introduction
+  Large scale sporting events, for example the FIFA World Cup, are celebrated around the globe. It is sporting events like these that allow individuals to unite world wide and stand proud behind their country. However, when it comes to the logistics of the World Cup, the country in which it is hosted must have the ability and the resources to not only host the games, but host the fans that come to watch their team play. While many fans experience the World Cup as a global phenomenon that occurs every four years, host countries must invest years of preparation and allocate billions of dollars to infrastructure, stadiums, tourism accommodations, transportation networks, and security. It is with such incredible economic demands that many countries are unable to host the World Cup. These expenses are justified by the fact that millions of tourists will then generate revenue and stimulate broader economic activity. Previous studies have shown the following, “The 2010 Vancouver Games lifted output by $10.7 billion and created 244,000 jobs.” (Zimbalist, 2020) Reviewing these numbers, it is an inquiry as to whether or not this economic increase is able to continue past the time period for the World Cup. 
+  This study is aiming to determine if having hosted the 2014 FIFA World Cup will lead to a long term socioeconomic growth. It has been previously determined that hosting the world cup will prove to be beneficial socioeconomically especially during the year in which the tournament was held. The total tourism expenditures prove to be an economic benefit for these countries.  However, the true purpose of this study is to see if this positive impact is continuous or if it is simply a peak in the socioeconomic standing of the country. By being able to compare Brazil to countries including Argentina and Colombia, the study will aim to provide a factual perspective as to what Brazil's economic trajectory would have appeared had they not hosted the World Cup
+  These results will then prove to be beneficial especially in regards to countries that will be asked to host the world cup in the future. These results may allow countries to weigh the risks especially considering the negative impact that hosting a large scale tournament can have on a country. 
+
+### 3. Data
+  In regards to the data set being used, we gained socioeconomic information regarding the countries Brazil, Colombia, and Argentina between the years 2009 - 2019. In this project, we examine tourism expenditures using World Bank data [@worldbank_tourism], as well as GDP growth [@worldbank_gdp] and exchange rates [@worldbank_exch]. We also reference Zimbalist’s economic analysis of global sporting events [@zimbalist2015circus]. These three variables serve as proxies in order to determine the socioeconomic activity in all three countries and this will thus allow us to statistically determine if hosting the 2014 FIFA World Cup produced long term socioeconomic effects for Brazil. Regarding our data, we chose the years 2009 - 2019 because it will capture conditions five years before and five years after the 2014 FIFA World Cup. The term “long term” was defined by this five year time period. 
+  A limitation that is seen throughout this dataset is that the term “socioeconomic” has been summarized by three variables and is quite general. In reality a country's socioeconomic standing is determined by a plethora of variables that is also very dependent on each country. This generalization may make it so that these results may not be viable for all the countries that have previously hosted the World Cup. For the purpose of this report, Brazil is the primary focus while Argentina and Colombia are used as control countries due to their broadly comparable regional and economic status.
+
+### Analysis & Results
+  To analyze the relationship between large sporting events like the World Cup and economic performance in the host country we analyzed different economic metrics like GDP, GDP growth percentage, and exchange rate for Brazil and control countries that have similar economies, cultures, and levels of development. The descriptive data set for all three countries is presented below: 
+
+```{r, echo = FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(readr)
+library(tidyverse)
+
+# Load data
+data <- read.csv("C:/Users/CADEO/OneDrive/Desktop/STA3100/WorldCupDataReal.csv", check.names=FALSE)
+
+# Define correct year order
+year_cols <- as.character(2009:2019)
+
+# Rename columns in correct chronological order
+colnames(data) <- c(
+  "CountryName", "CountryCode", "SeriesName", "SeriesCode",
+  "2009","2010","2011","2012","2013","2014","2015",
+  "2016","2017","2018","2019"
+)
+
+# Reorder columns
+data <- data %>%
+  select(CountryName, CountryCode, SeriesName, SeriesCode, all_of(year_cols))
+
+# Build regression_wide data set
+regression_data <- data %>%
+  filter(SeriesCode %in% c("NY.GDP.MKTP.KD.ZG", "ST.INT.XPND.CD")) %>%
+  mutate(across(`2009`:`2019`, ~ as.numeric(.)))
+
+regression_long <- regression_data %>%
+  pivot_longer(
+    cols = `2009`:`2019`,
+    names_to = "Year",
+    values_to = "Value"
+  ) %>%
+  mutate(Year = as.numeric(Year))
+
+regression_wide <- regression_long %>%
+  pivot_wider(
+    id_cols = c(CountryName, CountryCode, Year),
+    names_from = SeriesCode,
+    values_from = Value
+  ) %>%
+  rename(
+    GDP_growth = `NY.GDP.MKTP.KD.ZG`,
+    Tourism_expenditures = `ST.INT.XPND.CD`
+  ) %>%
+  arrange(CountryName, Year)
+
+
+desc_data <- regression_wide %>%
+  select(CountryName, Year, GDP_growth, Tourism_expenditures)
+
+descriptive_stats <- desc_data %>%
+  group_by(CountryName) %>%
+  summarise(
+    mean_GDP_growth = mean(GDP_growth, na.rm = TRUE),
+    sd_GDP_growth   = sd(GDP_growth, na.rm = TRUE),
+    min_GDP_growth  = min(GDP_growth, na.rm = TRUE),
+    max_GDP_growth  = max(GDP_growth, na.rm = TRUE),
+    
+    mean_Tourism    = mean(Tourism_expenditures, na.rm = TRUE),
+    sd_Tourism      = sd(Tourism_expenditures, na.rm = TRUE),
+    min_Tourism     = min(Tourism_expenditures, na.rm = TRUE),
+    max_Tourism     = max(Tourism_expenditures, na.rm = TRUE)
+  )
+
+print(descriptive_stats)
+```
+  These measures of center and deviation are taken from the ten year period from 2009-2019. You can see that over the entire period Colombia had the highest mean GDP growth followed by Brazil then Argentina. As expected, Brazil leads in tourism expenditures by a large margin reflecting its larger economy and tourism industry. In terms of GDP growth volatility, assessed through standard deviation, Argentina leads with 4.60, but this can be traced back to the state of their economy throughout this time period. However, Brazil is close behind with 3.11 which reflects the volatility that comes with having such a big mega-event like the world cup come to your country. This conclusion is further supported by the massive fluctuations in tourism expenditures where Brazil’s standard deviation is 5 Billion dollars compared to Argentina at roughly half of that. 
+
+  The next plot shows how the GDP’s of all three countries varied over the time period we analyzed. 
+
+```{r}
+# GDP total
+gdp_total <- data %>%
+  filter(SeriesCode == "NY.GDP.MKTP.CD")
+
+# pivot to long format
+gdp_total_long <- gdp_total %>%
+  mutate(across(`2009`:`2019`, ~ as.numeric(.))) %>%
+  pivot_longer(
+    cols = `2009`:`2019`,
+    names_to = "Year",
+    values_to = "GDP_USD"
+  ) %>%
+  mutate(Year = as.numeric(Year))
+# Plot GDP totals
+ggplot(gdp_total_long,
+       aes(x = Year,
+           y = GDP_USD,
+           color = CountryName,
+           group = CountryName)) +
+  geom_line(size = 1.2) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(
+    title = "GDP (Current US$), 2009–2019",
+    x = "Year",
+    y = "GDP (US$)",
+    color = "Country"
+  ) +
+  scale_y_continuous(labels = scales::comma) 
+```
+
+  As the plot clearly demonstrates, Brazil has by far the highest GDP the entire time; however, you can see that when compared to the two control countries in the time period before the World Cup the economy of Brazil is growing at a much quicker rate than either of the control countries. This can be attributed to the jobs created and the increased economic output required in preparation for such a large scale event like the World Cup. Further support for this conclusion comes when you see Brazil’s economy contract greatly shortly after 2014 and remain at that level until 2019. 
+
+  This next chart plots tourism expenditures from 2009 to 2019 in the three countries we analyzed.
+
+```{r, echo = FALSE}
+# Filter for tourism expenditures
+tourism_data <- data %>%
+  filter(SeriesCode == "ST.INT.XPND.CD")
+
+# pivot to long format
+tourism_long <- tourism_data %>%
+  mutate(across(`2009`:`2019`, ~ as.numeric(.))) %>%
+  pivot_longer(
+    cols = `2009`:`2019`,
+    names_to = "Year",
+    values_to = "Expenditures"
+  ) %>%
+  mutate(Year = as.numeric(Year))
+
+# Plot
+ggplot(tourism_long,
+       aes(x = Year,
+           y = Expenditures,
+           color = CountryName,
+           group = CountryName)) +
+  geom_line(size = 1.2) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(
+    title = "Tourism Expenditures (2009–2019)",
+    x = "Year",
+    y = "Expenditures (US$)",
+    color = "Country"
+  ) +
+  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(breaks = 2009:2019)
+
+
+```
+
+  This chart tells a very similar story to the previous one in that it, again, has the highest tourism expenditures of all three countries growing steadily for the first half of the time period until it reaches a peak in 2014, the year it hosted the World Cup. Both Colombia and Argentina tell similar stories to their GDP as well, just with more pronounced peaks and troughs but following the same general shape as their GDP. Yet again, Brazil experienced a post 2014 drop off suggesting that the boost towards tourism expenditures was temporary and that the spike was due to World Cup visitors. Argentina had a delayed peak in 2017 which is unrelated to the World Cup, while Colombia experienced a smooth upward trend and was also unaffected by Brazil’s hosting. 
+
+  Looking closely at our variables, the plot below is used to interpret the official exchange rate between Argentina (one of the control countries) and Brazil (the country being studied). On the y-axis the local currency per US$ is being demonstrated and compared between the years 2009 - 2019. Thus a higher y value indicates that the local currency of that specific country is weaker and a lower y value indicates the local currency is stronger. 
+
+```{r, echo = FALSE}
+# Filter for official exchange rate leaving out Colombia because its currency is a 3000 to 1 exchange rate
+currency_data <- data %>%
+  filter(SeriesCode == "PA.NUS.FCRF" & CountryName %in% c("Argentina", "Brazil"))
+
+
+# Pivot to long format
+currency_long <- currency_data %>%
+  mutate(across(`2009`:`2019`, ~ as.numeric(.))) %>%
+  pivot_longer(
+    cols = `2009`:`2019`,
+    names_to = "Year",
+    values_to = "ExchangeRate"
+  ) %>%
+  mutate(Year = as.numeric(Year))
+
+# plot currency valuation
+ggplot(currency_long,
+       aes(x = Year,
+           y = ExchangeRate,
+           color = CountryName,
+           group = CountryName)) +
+  geom_line(size = 1.2) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(
+    title = "Official Exchange Rate",
+    x = "Year",
+    y = "Local Currency per US$",
+    color = "Country"
+  ) +
+  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(breaks = 2009:2019)
+```
+
+  What was determined was that Brazil's currency was extremely steady throughout all 10 years of this time period, while the currency for Argentina increased exponentially. This is mainly due to the fact that Argentina's inflation rates have increased exponentially and thus the value of the currency increased at a parallel rate. What we determined about this graph is that it proved to be insignificant to our data and for that purpose there is no mirroring graph comparing Brazil and Colombia. 
+	In the end, the most beneficial analysis to take from this plot is that hosting the 2014 FIFA World Cup proved to cause no major impact in the exchange rate for Brazil. The exchange rate was extremely steady throughout the 10 year period. Thus hosting the World Cup has no negative nor positive effect on the exchange rate of Brazil. 
+
+	The plot below is a scatter plot showing tourism expenditures in USD on the X-axis and GDP growth percentage on the Y-axis. It also has trend lines showing the regression fits for each country with red for Argentina, green for Brazil, and blue for Colombia.
+
+```{r, echo = FALSE}
+# filter to the two series we need
+regression_data <- data %>%
+  filter(SeriesCode %in% c("NY.GDP.MKTP.KD.ZG", "ST.INT.XPND.CD")) %>%
+  mutate(across(`2009`:`2019`, ~ as.numeric(.)))
+
+# Long format with year
+regression_long <- regression_data %>%
+  pivot_longer(
+    cols = `2009`:`2019`,
+    names_to = "Year",
+    values_to = "Value"
+  ) %>%
+  mutate(Year = as.numeric(Year))
+
+# wide format with IDs
+regression_wide <- regression_long %>%
+  pivot_wider(
+    id_cols = c(CountryName, CountryCode, Year),
+    names_from = SeriesCode,
+    values_from = Value
+  ) %>%
+  rename(
+    GDP_growth = `NY.GDP.MKTP.KD.ZG`,
+    Tourism_expenditures = `ST.INT.XPND.CD`
+  ) %>%
+  arrange(CountryName, Year)
+
+# pooled regression across all countries
+model <- lm(GDP_growth ~ Tourism_expenditures, data = regression_wide)
+summary(model)
+
+# country-specific regressions
+arg_model <- lm(GDP_growth ~ Tourism_expenditures,
+                data = filter(regression_wide, CountryName == "Argentina"))
+summary(arg_model)
+
+bra_model <- lm(GDP_growth ~ Tourism_expenditures,
+                data = filter(regression_wide, CountryName == "Brazil"))
+summary(bra_model)
+
+col_model <- lm(GDP_growth ~ Tourism_expenditures,
+                data = filter(regression_wide, CountryName == "Colombia"))
+summary(col_model)
+
+# scatterplot with regression line for pooled data
+ggplot(regression_wide, aes(x = Tourism_expenditures, y = GDP_growth, color = CountryName)) +
+  geom_point(size = 2) +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_minimal() +
+  labs(
+    title = "GDP Growth vs Tourism Expenditures",
+    x = "Tourism Expenditures (US$)",
+    y = "GDP Growth (annual %)",
+    color = "Country"
+  ) +
+  scale_y_continuous(labels = scales::comma)
+```
+ 
+  For both Argentina and Colombia you can see that their regression fits have negative slopes which typically means that as tourism expenditures increase GDP growth tends to go down. This suggests that tourism spending does not drive a higher economic growth rate. This may also imply that when tourists are spending more money in a country other factors that could overwhelm that spending like inflation or debt negate any benefit. 
+	Brazil on the other hand has a positive slope indicating that higher tourism expenditures are linked with higher GDP growth rates. Contrary to our other analysis this does align with our original hypothesis that hosting the World Cup boosts the host nation’s tourism and, in turn, their economy. However, the effect is weak. 
+	On the second panel is the regression data with tourism expenditures as the independent variable and GDP growth percentage as the dependent variable. We performed four regressions, one for the data from the three countries combined and then one for each country individually. This data helps us confirm if tourism expenditures which are shown to increase on World Cup years are meaningfully correlated with GDP growth. 
+	For the model with all three countries pooled together we can see no significant link between GDP growth and GDP growth. This is because the R2 value is 0.025 which means tourism expenditures explain only 2.5% of variations in GDP growth. Although in traditional statistical analysis this would mean next to nothing, when you take into account the scale of the economy and the number of factors that go into it 2.5% variance due to just tourism expenditures is somewhat significant. 
+	For both Colombia and Argentina, the slight negative relationship indicates that higher tourism spending is associated with lower GDP growth, however these associations are likely misleading. For Argentina these misleading statistics are likely due to the country’s volatile economy, as seen earlier in the descriptive statistics. For Colombia, this may be because of the modest tourism industry, as well as the slow but steady GDP growth. 
+	In Brazil’s case the positive correlation aligns with our hypothesis that hosting the World Cup boosts tourism  and GDP growth. However, like the other two countries, this is not statistically significant with a p value of 0.456, and a R-squared value of 0.063 which is also very low. These findings imply that any economic benefit from the World Cup was modest and short-lived, falling off after the event ended. 
+
+  Finally, when it came to doing a final statistical analysis, a difference in difference (DiD) plot proved to be beneficial. The purpose of this statistical model is to create a clear visual and show if a treatment (the World Cup being hosted in Brazil) and a control group (the GDP growth of Colombia and Argentina having not hosted the World Cup) appears to have a large effect and a change over time. 
+
+```{r}
+# Filter for GDP growth
+gdp_growth <- data %>%
+  filter(SeriesCode == "NY.GDP.MKTP.KD.ZG") %>%
+  mutate(across(`2009`:`2019`, ~ as.numeric(.))) %>%
+  pivot_longer(
+    cols = `2009`:`2019`,
+    names_to = "Year",
+    values_to = "GDP_growth"
+  ) %>%
+  mutate(Year = as.numeric(Year))
+
+# create treated vs control groups
+gdp_growth <- gdp_growth %>%
+  mutate(Group = ifelse(CountryName == "Brazil", "Treated (Brazil)", "Control (Argentina+Colombia)"))
+
+# average GDP growth by group and year
+did_data <- gdp_growth %>%
+  group_by(Group, Year) %>%
+  summarise(mean_growth = mean(GDP_growth, na.rm = TRUE), .groups = "drop")
+
+# plot Difference-in-Differences
+ggplot(did_data, aes(x = Year, y = mean_growth, color = Group, group = Group)) +
+  geom_line(size = 1.2) +
+  geom_point(size = 2) +
+  geom_vline(xintercept = 2014, linetype = "dashed", color = "black") +
+  theme_minimal() +
+  labs(
+    title = "Difference-in-Differences: GDP Growth (Brazil vs Controls)",
+    x = "Year",
+    y = "Average GDP Growth (annual %)",
+    color = "Group"
+  ) +
+  scale_x_continuous(breaks = 2009:2019)
+```
+
+  Throughout this DiD plot, the dashed lines demonstrate where the treatment was done. In this case the treatment would have been hosting the 2014 FIFA World Cup. When we look at post-treatment it demonstrates that the control and the treated have parallel activity. This indicates that the parallel trend assumption is reasonable and a valid DiD assumption is doable. The formula for a change is DiD effect is the following: 
+DiD effect = ChangeInTreated - ChangeInControl
+	When we look at it post-treatment, Brazil's GDP drops drastically and even enters into the negative values from 2015-2016. When looking at the control countries, the drop produced is not as drastic and for a certain time period there was an increase in the GDP. Thus there is a very clear divergence between the control group and the group that had received the treatment (Brazil). A DiD effect is most prominent once a gap between the treated and the control group changes. Throughout this DiD plot, the gap after the treatment grows exponentially and Brazil's performance is significantly worse. Thus, using the formula for the DiD Effect, it is apparent that Brazil went through a negative DiD effect which indicates that hosting the World Cup is associated with a lower GDP growth in relation to the counter factual or the control group. Past the years directly following the World Cup, it is noticeable that this divergence is closing and the control and treatment groups behavior is returning to how it appeared pre-treatment. 
+
+### 5. Conclusion
+  While the results of this study did not line up with our original hypothesis, the study did achieve the end goal of analysing the long-term socioeconomic impact that hosting the world cup may have on a country. Key economic indicators were analyzed, these variables include tourism expenditures, GDP growth, and official exchange rate ranging from the years 2009 - 2019. Throughout this study, the countries Argentina and Colombia were used as control variables. These control variables are beneficial in regards to gaining the tourism expenditures, GDP growth, and official exchange rate from countries that have not hosted the FIFA World Cup. 
+  By using linear regression models and difference in difference plots, it was determined that having hosted the 2014 FIFA World Cup led to a sharp decrease in tourism expenditures and GDP. The software relied on coding raw World Bank indicators into a usable long format, building regression models linking tourism expenditures to GDP growth and exchange rates, and implementing a Difference-in-Differences framework. Our findings demonstrate that when hosting the World Cup, Brazil noticed a very sharp drop in GDP and it could be relative to the fact that when the World Cup had ended the quantity of jobs and the amount of expenditures with tourists decreased drastically and exponentially. In summations, the study shows how real-world economic issues can be assessed by combining statistical modeling and visual analysis. 
+  Looking into the future implications of our study, these results will prove to be important for future policy makers and countries that are contemplating hosting the World Cup. It is important for these countries to understand the limitations regarding long term socioeconomic effects that hosting an event of this caliber will have on this country. While this research shows that the temporary boost from hosting is unlikely to translate into lasting gains, future research could allow this analysis to be more in depth and could incorporate additional socioeconomic variables. These variables include employment rates and regional development. In the end, this research would be able to give future host countries a different perspective when it comes to hosting a large-scale sporting event. 
+
+
+### 6. Contribution Statement
+In regards to the contribution between both of us regarding this project, it was very even and done in a manner that demonstrated both of our strong suits. In regards to the purpose of the study and the method regarding how we will collect and interpret our data, we were able to do this collaboratively as we met up and worked on it simultaneously. In regards to the more specific coding aspect, we split the graphs and the coding work cited section 50/50 as Cade did the regression graphs and Luna did the difference in difference plot and the work cited code. In regards to the writing of the project this was also split in a pretty even method. Cade focused mainly on the abstract and conclusion, Luna worked on the introduction and data, and together we worked on the analysis and results. We believe the method in which we contributed to this project did not display one member working more than another and we believe it was done in a fair and collaborative manner. 
+
+<center>
+______________________________________________________
+</center>
+
+
+### Works Cited
+
+
